@@ -1,5 +1,4 @@
 export default async function handler(req, res) {
-  // CORS 헤더
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -10,32 +9,55 @@ export default async function handler(req, res) {
   const { prompt } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: "GEMINI_API_KEY not configured" });
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: "OPENROUTER_API_KEY not configured in Vercel environment variables" });
 
-  try {
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
+  // 무료 모델 우선순위 목록 — 앞에서부터 시도, 실패 시 다음으로
+  const FREE_MODELS = [
+    "google/gemini-2.0-flash-exp:free",
+    "deepseek/deepseek-chat-v3-0324:free",
+    "meta-llama/llama-3.3-70b-instruct:free"
+  ];
+
+  let lastError = "";
+
+  for (const model of FREE_MODELS) {
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+          "HTTP-Referer": "https://hs-classifier.vercel.app",
+          "X-Title": "HS Code Classifier VN"
+        },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 1500 }
+          model,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.1,
+          max_tokens: 1500
         })
+      });
+
+      const data = await response.json();
+
+      // 모델 한도 초과 또는 오류 시 다음 모델로
+      if (!response.ok) {
+        lastError = data?.error?.message || `${model} 오류 (${response.status})`;
+        continue;
       }
-    );
 
-    const data = await geminiRes.json();
+      const text = data?.choices?.[0]?.message?.content || "";
+      if (!text) { lastError = `${model} 응답 비어있음`; continue; }
 
-    if (!geminiRes.ok) {
-      return res.status(geminiRes.status).json({ error: data?.error?.message || "Gemini API error" });
+      return res.status(200).json({ text, model_used: model });
+
+    } catch (err) {
+      lastError = err.message;
+      continue;
     }
-
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    return res.status(200).json({ text });
-
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
   }
+
+  // 모든 모델 실패
+  return res.status(500).json({ error: `모든 무료 모델 실패: ${lastError}` });
 }
