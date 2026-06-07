@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HS Code AI 분류 시스템 — 베트남 MRO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #2a2f40;
+    --border2: #3a4055;
+    --accent: #4fffb0;
+    --accent-dim: rgba(79,255,176,0.12);
+    --accent-dim2: rgba(79,255,176,0.06);
+    --warn: #ffb830;
+    --warn-dim: rgba(255,184,48,0.12);
+    --danger: #ff5757;
+    --danger-dim: rgba(255,87,87,0.12);
+    --info: #57b8ff;
+    --info-dim: rgba(87,184,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8891aa;
+    --text3: #4a5068;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans KR', sans-serif;
+    --radius: 6px;
+    --radius-lg: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.6; }
+
+  header { border-bottom: 1px solid var(--border); padding: 0 2rem; height: 56px; display: flex; align-items: center; justify-content: space-between; background: var(--surface); position: sticky; top: 0; z-index: 100; }
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 0.05em; display: flex; align-items: center; gap: 10px; }
+  .logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+  .header-badge { font-size: 10px; color: #4285f4; background: rgba(66,133,244,0.12); border: 1px solid rgba(66,133,244,0.25); border-radius: 4px; padding: 3px 8px; font-family: var(--mono); }
+
+  .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; display: grid; grid-template-columns: 340px 1fr; gap: 1.5rem; align-items: start; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .panel-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; background: var(--surface2); }
+  .panel-title { font-family: var(--mono); font-size: 11px; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; }
+  .panel-body { padding: 16px; }
+
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 11px; color: var(--text2); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; }
+  .field input, .field textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 12px; outline: none; transition: border-color 0.2s; }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .field textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
+  .field input::placeholder, .field textarea::placeholder { color: var(--text3); }
+
+  .example-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .chip-label { font-size: 10px; color: var(--text3); font-family: var(--mono); width: 100%; margin-bottom: 2px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .chip { font-size: 11px; color: var(--text2); background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-family: var(--mono); transition: all 0.15s; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  .btn-submit { width: 100%; padding: 12px; background: var(--accent); color: #000; border: none; border-radius: var(--radius); font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; margin-top: 4px; }
+  .btn-submit:hover { opacity: .85; transform: translateY(-1px); }
+  .btn-submit:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+
+  .steps { display: flex; gap: 4px; margin-bottom: 16px; }
+  .step-item { flex: 1; text-align: center; }
+  .step-bar { height: 2px; border-radius: 1px; background: var(--border); transition: background 0.4s; margin-bottom: 4px; }
+  .step-bar.done { background: var(--accent); }
+  .step-bar.active { background: var(--warn); animation: blink .8s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .step-label { font-size: 9px; color: var(--text3); font-family: var(--mono); }
+  .step-item.done .step-label { color: var(--accent); }
+  .step-item.active .step-label { color: var(--warn); }
+
+  .result-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  .result-section { border-bottom: 1px solid var(--border); padding: 16px; }
+  .result-section:last-child { border-bottom: none; }
+
+  .rs-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .rs-label::before { content:''; display:inline-block; width:3px; height:12px; border-radius:2px; }
+  .rs-label.step1::before { background: var(--info); }
+  .rs-label.step2::before { background: var(--warn); }
+  .rs-label.step3::before { background: var(--accent); }
+  .rs-label.step4::before { background: var(--danger); }
+
+  .hs-display { background: var(--accent-dim); border: 1px solid rgba(79,255,176,.25); border-radius: var(--radius); padding: 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .hs-code { font-family: var(--mono); font-size: 28px; font-weight: 500; color: var(--accent); letter-spacing: .1em; }
+  .hs-desc { font-size: 12px; color: var(--text2); text-align: right; max-width: 180px; line-height: 1.4; }
+
+  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .badge { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 3px; letter-spacing: .05em; font-weight: 500; }
+  .badge-ok  { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(79,255,176,.3); }
+  .badge-warn{ background: var(--warn-dim);   color: var(--warn);   border: 1px solid rgba(255,184,48,.3); }
+  .badge-danger{ background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(255,87,87,.3); }
+  .badge-info{ background: var(--info-dim);   color: var(--info);   border: 1px solid rgba(87,184,255,.3); }
+
+  .confidence-bar-wrap { background: var(--bg); border-radius: 3px; height: 4px; overflow: hidden; margin-top: 6px; }
+  .confidence-bar { height: 100%; border-radius: 3px; background: var(--accent); width: 0%; transition: width .8s cubic-bezier(.4,0,.2,1); }
+
+  .info-row { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .info-row:last-child { border-bottom: none; }
+  .info-key { font-family: var(--mono); font-size: 11px; color: var(--text3); min-width: 120px; padding-top: 1px; }
+  .info-val { color: var(--text); flex: 1; }
+
+  .policy-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius); margin-bottom: 6px; font-size: 13px; }
+  .policy-item.ok     { background: var(--accent-dim2); }
+  .policy-item.warn   { background: var(--warn-dim); }
+  .policy-item.danger { background: var(--danger-dim); }
+  .policy-icon { font-family: var(--mono); font-size: 12px; min-width: 20px; padding-top: 1px; }
+  .policy-text { flex: 1; line-height: 1.5; }
+  .policy-law  { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 2px; }
+
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-lg); }
+  .empty-icon  { font-size: 32px; margin-bottom: 12px; opacity: .3; }
+  .empty-title { font-family: var(--mono); font-size: 12px; color: var(--text3); letter-spacing: .08em; text-transform: uppercase; }
+  .empty-sub   { font-size: 12px; color: var(--text3); margin-top: 4px; }
+
+  .loading-spinner { width: 32px; height: 32px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .loading-text { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+  .loading-sub  { font-size: 12px; color: var(--text3); margin-top: 4px; }
+
+  .disclaimer { background: var(--warn-dim); border: 1px solid rgba(255,184,48,.2); border-radius: var(--radius); padding: 10px 14px; font-size: 11px; color: var(--warn); font-family: var(--mono); margin-top: 12px; line-height: 1.6; }
+
+  footer { border-top: 1px solid var(--border); padding: 16px 2rem; text-align: center; font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .history-panel { margin-top: 1.5rem; grid-column: 1 / -1; }
+  .history-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+  .history-table th { text-align: left; padding: 8px 12px; color: var(--text3); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .history-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text2); vertical-align: middle; }
+  .history-table tr:last-child td { border-bottom: none; }
+  .history-table tr:hover td { background: var(--surface2); }
+  .hs-tag { color: var(--accent); background: var(--accent-dim); padding: 2px 7px; border-radius: 3px; font-size: 11px; }
+  .delete-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 0 4px; transition: color .15s; }
+  .delete-btn:hover { color: var(--danger); }
+
+  @media(max-width:768px){ .container{grid-template-columns:1fr} header{padding:0 1rem} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    HS_CLASSIFIER // VN-MRO
+  </div>
+  <div class="header-badge">Powered by Gemini 2.0 Flash · FREE</div>
+</header>
+
+<div class="container">
+
+  <!-- LEFT -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">물품 정보 입력</span>
+      </div>
+      <div class="panel-body">
+
+        <div class="example-row">
+          <span class="chip-label">예시 불러오기</span>
+          <button class="chip" onclick="fillExample(0)">진공펌프 필터</button>
+          <button class="chip" onclick="fillExample(1)">컨베이어 벨트</button>
+          <button class="chip" onclick="fillExample(2)">산업용 장갑</button>
+          <button class="chip" onclick="fillExample(3)">오링 씰</button>
+          <button class="chip" onclick="fillExample(4)">UPS 배터리</button>
+        </div>
+
+        <div class="field">
+          <label>품목명 *</label>
+          <input type="text" id="itemName" placeholder="한국어 또는 영어 품목명" />
+        </div>
+        <div class="field">
+          <label>물품 설명 / 사양</label>
+          <textarea id="itemDesc" placeholder="재질, 규격, 용도 등 아는 정보를 자유롭게 입력&#10;(모르는 항목은 비워도 됩니다)"></textarea>
+        </div>
+        <div class="field">
+          <label>사용 용도 / 설비명</label>
+          <input type="text" id="itemUse" placeholder="예: 반도체 생산라인 진공펌프 유지보수" />
+        </div>
+        <div class="field">
+          <label>원산지 / 브랜드</label>
+          <input type="text" id="itemOrigin" placeholder="예: 독일 / Leybold (모르면 공란)" />
+        </div>
+        <div class="field">
+          <label>기타 참고사항</label>
+          <input type="text" id="itemNote" placeholder="기존 분류 경험, 특이사항 등" />
+        </div>
+
+        <button class="btn-submit" id="analyzeBtn" onclick="analyze()">
+          ▶ HS코드 분류 분석 시작
+        </button>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="rightPanel">
+    <div class="empty-state">
+      <div class="empty-icon">⬡</div>
+      <div class="empty-title">분석 대기 중</div>
+      <div class="empty-sub">왼쪽 폼에 물품 정보를 입력하고<br>분석을 시작하세요</div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-panel panel" id="historyPanel" style="display:none;">
+    <div class="panel-header">
+      <span class="panel-title">분류 이력</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>품목명</th><th>HS코드</th><th>신뢰도</th><th>수입허가</th><th>분류 일시</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  ⚠ AI 분류 결과는 참고용이며, 최종 신고는 전문 관세사 확인을 권장합니다 &nbsp;|&nbsp; 베트남 HS코드 기준: VBHQ 2022
+</footer>
+
+<script>
+const EXAMPLES = [
+  { name:"Vacuum Pump Filter", desc:"반도체 생산설비 진공펌프용 필터 엘리먼트. 교체용 소모품. 외경 약 150mm, 길이 200mm. 재질 불명(폴리에스터 또는 유리섬유 추정).", use:"반도체 라인 진공펌프 유지보수 교체품", origin:"독일 / Leybold", note:"" },
+  { name:"Conveyor Belt (SMT Line)", desc:"SMT 생산라인 기판 이송용 컨베이어 벨트. 폭 50mm, 길이 약 2m. 내열성 요구. 재질 테플론(PTFE) 추정.", use:"SMT 생산설비 정기 교체 소모품", origin:"일본", note:"" },
+  { name:"Cut-Resistant Gloves (Cleanroom)", desc:"클린룸용 방진 니트릴 장갑. 사이즈 M. 분진 발생 억제 처리. 박스당 100개 포장.", use:"생산라인 작업자 안전보호구", origin:"한국", note:"1박스 단위 소량 수입" },
+  { name:"O-Ring Seal Set", desc:"유압/공압 배관 연결부 씰링용 오링. 재질 NBR(니트릴 부타디엔 고무). 다양한 규격 혼합 세트. 내경 5~50mm.", use:"생산설비 유지보수 예비품", origin:"독일 / Parker", note:"" },
+  { name:"UPS Battery Module", desc:"UPS(무정전전원장치)용 납축전지 교체 모듈. 12V 100Ah. 밀폐형 AGM 방식.", use:"서버룸 UPS 정기 배터리 교체", origin:"중국", note:"위험물 해당 여부 확인 필요" }
+];
+
+let history = [];
+
+function fillExample(i) {
+  const e = EXAMPLES[i];
+  document.getElementById("itemName").value = e.name;
+  document.getElementById("itemDesc").value = e.desc;
+  document.getElementById("itemUse").value = e.use;
+  document.getElementById("itemOrigin").value = e.origin;
+  document.getElementById("itemNote").value = e.note;
+}
+
+function buildPrompt(name, desc, use, origin, note) {
+  return `당신은 베트남 수입 전문 관세사이자 HS코드 분류 전문가입니다.
+삼성전자 베트남 법인의 MRO 품목(설비·소모품) HS코드 분류를 지원하며, 베트남 수입 통관 법령에 정통합니다.
+
+아래 물품 정보를 분석하고 반드시 순수 JSON만 출력하세요. 마크다운 코드블록 없이 JSON만 출력하세요.
+
+물품 정보:
+- 품목명: ${name}
+- 물품 설명/사양: ${desc || "정보 없음"}
+- 사용 용도/설비명: ${use || "정보 없음"}
+- 원산지/브랜드: ${origin || "정보 없음"}
+- 기타 참고사항: ${note || "없음"}
+
+출력 JSON 형식:
+{
+  "standardized": { "en_name": "영문 표준 품목명", "category": "품목 카테고리", "material": "추정 재질", "function": "기능/용도 요약", "specs": "규격 요약" },
+  "info_status": { "sufficient": true, "missing_items": [], "questions": [] },
+  "hs_result": { "primary_code": "10자리 HS코드", "primary_desc": "해당 호 설명", "basis": "분류 근거", "alt_code": "", "alt_reason": "", "confidence": "high|medium|low", "confidence_reason": "신뢰도 이유" },
+  "vn_policy": { "import_prohibited": false, "license_required": false, "license_type": "없음", "auto_license": false, "ministry": "", "hazardous": false, "hazardous_note": "", "key_decrees": [], "action_items": [], "risk_level": "low|medium|high" }
+}`;
+}
+
+async function analyze() {
+  const itemName   = document.getElementById("itemName").value.trim();
+  const itemDesc   = document.getElementById("itemDesc").value.trim();
+  const itemUse    = document.getElementById("itemUse").value.trim();
+  const itemOrigin = document.getElementById("itemOrigin").value.trim();
+  const itemNote   = document.getElementById("itemNote").value.trim();
+
+  if (!itemName) { alert("품목명을 입력해주세요."); return; }
+
+  const btn = document.getElementById("analyzeBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ 분석 중...";
+  showLoading();
+
+  try {
+    // ← API 키 불필요: 서버(Vercel)에서 처리
+    const response = await fetch("/api/classify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: buildPrompt(itemName, itemDesc, itemUse, itemOrigin, itemNote) })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `서버 오류 (${response.status})`);
+
+    const clean = data.text.replace(/```json|```/g, "").trim();
+    const result = JSON.parse(clean);
+
+    renderResult(result, itemName);
+    addHistory(result, itemName);
+
+  } catch (err) {
+    renderError(err.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = "▶ HS코드 분류 분석 시작";
+}
+
+function showLoading() {
+  const steps = ["표준화","정보검토","HS분류","수입정책"];
+  const stepsHtml = steps.map((s,i) =>
+    `<div class="step-item" id="ls${i}"><div class="step-bar ${i===0?'active':''}"></div><div class="step-label">${s}</div></div>`
+  ).join("");
+
+  document.getElementById("rightPanel").innerHTML = `
+    <div class="result-panel">
+      <div class="panel-header"><span class="panel-title">분석 진행 중</span></div>
+      <div class="panel-body">
+        <div class="steps">${stepsHtml}</div>
+        <div style="padding:30px 20px;text-align:center;">
+          <div class="loading-spinner"></div>
+          <div class="loading-text" id="lt">품목 정보 표준화 중...</div>
+          <div class="loading-sub">Gemini AI가 HS코드를 분류하고 있습니다</div>
+        </div>
+      </div>
+    </div>`;
+
+  const msgs = ["품목 정보 표준화 중...","정보 충분성 검토 중...","HS코드 분류 중...","베트남 수입정책 검토 중..."];
+  let cur = 0;
+  const t = setInterval(() => {
+    if (cur < steps.length - 1) {
+      document.getElementById(`ls${cur}`)?.querySelector(".step-bar").classList.replace("active","done");
+      document.getElementById(`ls${cur}`)?.classList.add("done");
+      cur++;
+      document.getElementById(`ls${cur}`)?.querySelector(".step-bar").classList.add("active");
+      document.getElementById(`ls${cur}`)?.classList.add("active");
+      const el = document.getElementById("lt");
+      if (el) el.textContent = msgs[cur];
+    } else clearInterval(t);
+  }, 600);
+}
+
+function renderResult(r, itemName) {
+  const std  = r.standardized || {};
+  const info = r.info_status  || {};
+  const hs   = r.hs_result    || {};
+  const vn   = r.vn_policy    || {};
+
+  const confMap = { high:{label:"높음",pct:90,cls:"badge-ok"}, medium:{label:"중간",pct:60,cls:"badge-warn"}, low:{label:"낮음",pct:30,cls:"badge-danger"} };
+  const riskMap = { low:{label:"낮음",cls:"badge-ok"}, medium:{label:"중간",cls:"badge-warn"}, high:{label:"높음",cls:"badge-danger"} };
+  const conf = confMap[hs.confidence] || confMap.medium;
+  const risk = riskMap[vn.risk_level] || riskMap.low;
+
+  const policyChecks = [
+    { condition: vn.import_prohibited, ok:"수입금지 해당 없음",   warn:`수입금지 품목 해당 가능성`,             law:"Decree 69/2018/ND-CP Appendix I", danger:true  },
+    { condition: vn.license_required,  ok:"전문부처 허가 불필요",  warn:`전문부처 허가 필요: ${vn.license_type||""}`, law: vn.ministry?`관할: ${vn.ministry}`:"", danger:false },
+    { condition: vn.auto_license,      ok:"자동수입허가 해당 없음",warn:"자동수입허가(Automatic License) 필요", law:"Circular 12/2018/TT-BCT",         danger:false },
+    { condition: vn.hazardous,         ok:"위험물 해당 없음",      warn:`위험물 주의: ${vn.hazardous_note||""}`,law:"",                                danger:false }
+  ];
+
+  const policyHtml = policyChecks.map(p => {
+    const cls  = p.condition ? (p.danger ? "danger" : "warn") : "ok";
+    const icon = p.condition ? (p.danger ? "✕" : "!") : "✓";
+    return `<div class="policy-item ${cls}">
+      <div class="policy-icon">${icon}</div>
+      <div>
+        <div class="policy-text">${escHtml(p.condition ? p.warn : p.ok)}</div>
+        ${p.law ? `<div class="policy-law">${escHtml(p.law)}</div>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+
+  const actionHtml = vn.action_items?.length ? `
+    <div style="margin-top:12px;">
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.08em;margin-bottom:6px;text-transform:uppercase;">조치 사항</div>
+      ${vn.action_items.map(a=>`
+        <div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
+          <span style="color:var(--warn);font-family:var(--mono);">→</span>
+          <span style="color:var(--text2);">${escHtml(a)}</span>
+        </div>`).join("")}
+    </div>` : "";
+
+  const decreesHtml = vn.key_decrees?.length
+    ? vn.key_decrees.map(d=>`<span class="badge badge-info" style="margin-right:4px;margin-bottom:4px;">${escHtml(d)}</span>`).join("")
+    : `<span style="font-size:12px;color:var(--text3);">해당 없음</span>`;
+
+  const missingHtml = (!info.sufficient && info.questions?.length) ? `
+    <div class="result-section">
+      <div class="rs-label step2">추가 정보 요청 (실무부서 전달용)</div>
+      ${info.questions.map((q,i)=>`<div class="info-row"><div class="info-key">Q${i+1}</div><div class="info-val">${escHtml(q)}</div></div>`).join("")}
+      <div class="disclaimer">⚠ 위 정보가 확인되면 분류 신뢰도가 높아집니다. 실무부서에 확인을 요청하세요.</div>
+    </div>` : "";
+
+  document.getElementById("rightPanel").innerHTML = `
+    <div class="result-panel">
+      <div class="panel-header" style="background:var(--surface);">
+        <span class="panel-title" style="color:var(--accent);">분류 완료</span>
+        <span style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-left:auto;">${new Date().toLocaleString("ko-KR")}</span>
+      </div>
+
+      <div class="result-section">
+        <div class="rs-label step1">1단계 — 품명·사양 표준화</div>
+        <div class="info-row"><div class="info-key">영문 표준명</div><div class="info-val" style="font-family:var(--mono);">${escHtml(std.en_name||itemName)}</div></div>
+        <div class="info-row"><div class="info-key">카테고리</div><div class="info-val">${escHtml(std.category||"-")}</div></div>
+        <div class="info-row"><div class="info-key">추정 재질</div><div class="info-val">${escHtml(std.material||"-")}</div></div>
+        <div class="info-row"><div class="info-key">기능/용도</div><div class="info-val">${escHtml(std.function||"-")}</div></div>
+        <div class="info-row"><div class="info-key">규격 요약</div><div class="info-val">${escHtml(std.specs||"-")}</div></div>
+      </div>
+
+      <div class="result-section">
+        <div class="rs-label step2">2단계 — 정보 충분성 검토</div>
+        <div class="badge-row"><span class="badge ${info.sufficient?'badge-ok':'badge-warn'}">${info.sufficient?"분류 진행":"추가 정보 필요"}</span></div>
+        ${info.missing_items?.length
+          ? `<div style="font-size:12px;color:var(--warn);font-family:var(--mono);line-height:1.8;">${info.missing_items.map(m=>`— ${escHtml(m)}`).join("<br>")}</div>`
+          : `<div style="font-size:12px;color:var(--text3);">분류에 필요한 정보가 충분합니다.</div>`}
+      </div>
+
+      ${missingHtml}
+
+      <div class="result-section">
+        <div class="rs-label step3">3단계 — HS코드 분류 결과</div>
+        ${hs.primary_code ? `
+          <div class="hs-display">
+            <div>
+              <div style="font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.08em;margin-bottom:4px;">추천 HS코드</div>
+              <div class="hs-code">${escHtml(hs.primary_code)}</div>
+            </div>
+            <div class="hs-desc">${escHtml(hs.primary_desc||"")}</div>
+          </div>` : ""}
+        <div class="badge-row">
+          <span class="badge ${conf.cls}">신뢰도: ${conf.label}</span>
+          ${hs.alt_code ? `<span class="badge badge-info">대안: ${escHtml(hs.alt_code)}</span>` : ""}
+        </div>
+        ${hs.primary_code ? `<div class="confidence-bar-wrap"><div class="confidence-bar" id="confBar"></div></div>` : ""}
+        <div style="margin-top:12px;">
+          <div class="info-row"><div class="info-key">분류 근거</div><div class="info-val" style="font-size:12px;line-height:1.6;">${escHtml(hs.basis||"-")}</div></div>
+          ${hs.alt_code ? `<div class="info-row"><div class="info-key">대안코드 이유</div><div class="info-val" style="font-size:12px;">${escHtml(hs.alt_reason||"-")}</div></div>` : ""}
+          <div class="info-row"><div class="info-key">신뢰도 근거</div><div class="info-val" style="font-size:12px;">${escHtml(hs.confidence_reason||"-")}</div></div>
+        </div>
+      </div>
+
+      <div class="result-section">
+        <div class="rs-label step4">4단계 — 베트남 수입정책 검토</div>
+        <div class="badge-row"><span class="badge ${risk.cls}">수입 리스크: ${risk.label}</span></div>
+        ${policyHtml}
+        ${actionHtml}
+        <div style="margin-top:12px;">
+          <div style="font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.08em;margin-bottom:6px;text-transform:uppercase;">관련 법령</div>
+          ${decreesHtml}
+        </div>
+      </div>
+
+      <div style="padding:12px 16px;">
+        <div class="disclaimer">⚠ 본 결과는 AI 보조 분석이며 법적 효력이 없습니다. 최종 HS코드 신고 전 반드시 담당 관세사 또는 베트남 세관 사전확인(Prior Ruling)을 통해 검증하시기 바랍니다.</div>
+      </div>
+    </div>`;
+
+  setTimeout(() => {
+    const bar = document.getElementById("confBar");
+    if (bar) bar.style.width = conf.pct + "%";
+  }, 100);
+}
+
+function renderError(msg) {
+  document.getElementById("rightPanel").innerHTML = `
+    <div class="result-panel">
+      <div class="panel-header"><span class="panel-title" style="color:var(--danger);">오류 발생</span></div>
+      <div class="panel-body">
+        <div style="background:var(--danger-dim);border:1px solid rgba(255,87,87,.2);border-radius:var(--radius);padding:16px;font-family:var(--mono);font-size:12px;color:var(--danger);line-height:1.8;">${escHtml(msg)}</div>
+        <div style="margin-top:12px;font-size:12px;color:var(--text3);line-height:1.9;">
+          • Vercel 대시보드 → Settings → Environment Variables에<br>&nbsp;&nbsp;GEMINI_API_KEY가 등록되어 있는지 확인<br>
+          • 등록 후 Vercel 재배포(Redeploy) 필요<br>
+          • Vercel Functions 로그에서 상세 오류 확인 가능
+        </div>
+      </div>
+    </div>`;
+}
+
+function addHistory(r, itemName) {
+  const hs = r.hs_result || {};
+  const vn = r.vn_policy || {};
+  const cl = {high:"높음",medium:"중간",low:"낮음"};
+  history.unshift({
+    id: Date.now(), name: itemName,
+    code: hs.primary_code || "-",
+    confidence: cl[hs.confidence] || "-",
+    license: vn.license_required ? "필요" : "불필요",
+    time: new Date().toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})
+  });
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!history.length) { document.getElementById("historyPanel").style.display="none"; return; }
+  document.getElementById("historyPanel").style.display="block";
+  document.getElementById("historyBody").innerHTML = history.map(h=>`
+    <tr>
+      <td style="color:var(--text);">${escHtml(h.name)}</td>
+      <td><span class="hs-tag">${escHtml(h.code)}</span></td>
+      <td style="color:${h.confidence==='높음'?'var(--accent)':h.confidence==='중간'?'var(--warn)':'var(--danger)'};">${h.confidence}</td>
+      <td style="color:${h.license==='필요'?'var(--warn)':'var(--text3)'};">${h.license}</td>
+      <td style="color:var(--text3);">${h.time}</td>
+      <td><button class="delete-btn" onclick="deleteHistory(${h.id})">✕</button></td>
+    </tr>`).join("");
+}
+
+function deleteHistory(id) { history=history.filter(h=>h.id!==id); renderHistory(); }
+
+function escHtml(s) {
+  if (!s) return "";
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+</script>
+</body>
+</html>
